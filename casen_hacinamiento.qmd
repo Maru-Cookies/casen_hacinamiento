@@ -1,0 +1,141 @@
+---
+title: "Desigualdad económica en situaciones de hacinamiento en jóvenes de Chile"
+author: "Krishna Arce y Valentina Sassi"
+date: "2026-03-24"
+format: html
+editor: visual
+toc: true
+embed-resources: true
+theme: darkly
+css: estilos.css
+lang: es
+bibliography: bibliografias.bib
+link-citations: true
+project:
+  output-dir: docs
+---
+
+## Introducción
+
+En chile las desigualdades económicas son una brecha significativa en la calidad de vida en los/as jovenes chilenos, donde la poblaciones más ricas son las más priviligiadas. Según @mieresbrevis2020 desigualdad de Chile es intra e interregional, los ingresos del 20% de la población más rica son 10 veces mayores que los del quintil más pobre (OCDE, 2018), siendo sorprendentemente mayor que el promedio de los países de la OCDE.
+
+Desde una perspectiva historica, se plantea que también los efectos del neoliberalismos han repercutido en desigualdades económicas que afectan a las viviendas, como nos menciona @serey2023 las políticas de vivienda actuales tienen su origen en la introducción del neoliberalismo durante la dictadura militar y se caracterizan por su focalización en los grupos más vulnerables de la población, por la priorización del régimen de propiedad por encima de otros tipos de tenencia y por el subsidio a la demanda.
+
+En este sentido, se plantea la siguiente hipótesis: mientras se produzca un menor ingreso económico en los jóvenes, mayor será el aumento de hacinamiento en sus condiciones habitacionales, ya que los recursos disponibles limitan el acceso a viviendas adecuadas, obligando así a compartir espacios reducidos. Esta situación se relaciona con las desigualdes socioeconómicas estructurales presentes en Chile, las cuales han sido influenciadas por el modelo neoliberalista. Además, factores como el alto costo de la vivienda, lo cual nos hace preguntarnos ¿Cómo influyen los ingresos económicos en las situaciónes de hacinamiento en los jovenes de Chile?
+
+Para esto, definiremos las variables; En primer lugar, la variable independiente está hace referencia hacia los ingresos del hogar, como el total de ingresos percibidos. En segundo lugar, la variable dependiente siendo el hacinamiento crítico, que se refiere según el Censo del año 2024 @presenta2024 , el hacinamiento se produce cuando residen 2,5 personas o más en promedio por dormitorio en una vivienda. El hacinamiento puede clasificarse en hacinamiento medio y hacinamiento crítico.
+
+Para el análisis de datos, se utilizará la base de datos de la Encuesta de Caracterización Socioeconomica Nacional (CASEN) del año 2022, para identificar las brechas de desigualdad en Chile desde una perspectiva cuantitativa en la relación de las variables de los ingresos y condiciones de vivienda.
+
+![Desigualdades sociales en vivienda](https://cronicasdelsur.cl/wp-content/uploads/2023/11/VIVIENDA2.jpg)
+
+## Metodología
+
+Utilizaremós la base de datos de la CASEN del año 2022, que será trabajada en el sofware Rstudio y Rquarto para filtrar la población en jovenes entre 18 y 29 años, en conjunto de la contrucción de las dos variables principales analizadas que serían:
+
+-   Varible Independiante: ingreso del hogar.
+
+-   Varible dependiente: hacinamiento crítico.
+
+Posteriormente, se construirá una tabla de contingencia para clasificar los casos en hacinamiento crítico y no crítico en los/as jóvenes entre 18 y 29 años, en función del indicador definido. Para finalmente, elaborar un gráfico descriptivo que permita visualizar y facilitar la interpretación de los resultados obtenidos.
+
+## R Analisis de Datos
+
+```{r}
+## preparación de datos
+
+#Paquetes 
+
+#Librerías
+library(tidyverse)
+library(haven)
+library(snakecase)
+library(summarytools)
+
+#Cargar base de datos
+casen <- read_sav("C:/Users/shirochifuyu/Downloads/casen_2022.sav")
+
+# Limpiar nombres
+names(casen) <- to_any_case(names(casen), case = "snake")
+
+# Convertir a data.frame
+casen <- as.data.frame(casen)
+names(casen) <- make.unique(names(casen))
+
+# Filtrar jóvenes
+casen_jovenes <- casen %>%
+  filter(edad >= 18 & edad <= 29)
+
+# Crear variables
+casen_jovenes <- casen_jovenes %>%
+  mutate(
+    # Ingreso
+    ingreso = ytotcor,
+    
+    # Hacinamiento (personas por dormitorio)
+    hacinamiento = if_else(
+      v_27_a > 0 & !is.na(v_27_a) & !is.na(numper),
+      numper / v_27_a,
+      NA_real_
+    ),
+    
+    # Clasificación
+    hacinamiento_critico = if_else(
+      !is.na(hacinamiento) & hacinamiento > 2.5,
+      "Crítico",
+      "No crítico"
+    )
+  )
+
+# Crear tabla con porcentaje 
+tabla_hacinamiento <- casen_jovenes %>%
+  count(hacinamiento_critico) %>%
+  mutate(
+    porcentaje = round(n / sum(n) * 100, 1)
+  )
+
+# Verificar (opcional pero recomendado)
+colnames(tabla_hacinamiento)
+
+# Tabla bonita estilo informe
+tabla_hacinamiento %>%
+  kableExtra::kable(
+    col.names = c("Tipo de hacinamiento", "Frecuencia", "Porcentaje (%)"),
+    caption = "Distribución de hacinamiento en jóvenes (CASEN 2022)"
+  ) %>%
+  kableExtra::kable_styling(full_width = FALSE)
+
+# Gráfico
+
+ggplot(tabla_hacinamiento, aes(x = hacinamiento_critico, y = n, fill = hacinamiento_critico)) +
+  geom_col() +
+  geom_text(aes(label = paste0(n, "\n(", porcentaje, "%)")), vjust = -0.3) +
+  scale_fill_manual(values = c(
+    "Crítico" = "#e63946",
+    "No crítico" = "#2a9d8f"
+  )) +
+  labs(
+    title = "Hacinamiento en jóvenes (18-29) - CASEN 2022",
+    x = "Categoría",
+    y = "Número de personas",
+    fill = "Clasificación"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+
+
+
+```
+
+![Ahora analizaremos los resultados](https://artedivague.wordpress.com/wp-content/uploads/2018/01/roll_safe_9700_504x415.jpg?w=640)
+
+## Análisis de Resultados
+
+A partir de los resultados obtenidos en el hacinamiento de jóvenes entre 18 y 29 años en Chile a partir de la base de datos obtenida por la CASEN del año 2022, mediante la contrución de indicadores de la relación entre el numero de personas del hogar y número de dormitorios, para determinar el hacinamiento critico en los/as jovenés, se incorporan la variable de ingresos para contextualizar las condiciones socioeconómicas.
+
+Siguiendo esta línea, los resultados nos reflejan una baja incidencia general, donde un 3,7 % de jóvenes viven en hacinamiento crítico, reflejandonos una desigualdad en el acceso a la vivienda, a pesar de ser una cantidad minotaría, se posee una calidad de vida en codiciones precarias. En comparación, a la población de un 96,3% que no presentan esas condiciones. Esto quiere decir, que el hacinamiento esta vinculado a menores niveles de ingreso en conjunto desventajas socieconómicas.
+
+En conclusión el fenómeno del hacinamiento crítico en los jóvenes se evidencian desigualdades estructurales en relación con los ingresos y codiciones de vivienda, que deberia ser sociológicamente más estudiando como incorporar póliticas que faciliten el acceso a la vivienda en los jóvenes.
+
+![Muchas gracias por su atención](https://images.meme-arsenal.com/1ed23d9342f711d43936b3854c86d6be.jpg)
